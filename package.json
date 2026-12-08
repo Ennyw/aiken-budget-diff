@@ -1,0 +1,12 @@
+{
+  "name": "aiken-budget-diff",
+  "version": "0.1.0",
+  "private": true,
+  "description": "GitHub Action that comments on pull requests with how much each Aiken test's mem and CPU cost changed.",
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test"
+  }
+}

@@ -1,0 +1,19 @@
+# Copy to .github/workflows/aiken-budget-diff.yml in your Aiken project.
+name: Aiken budget diff
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write # to post the comment
+
+jobs:
+  budget:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Ennyw/aiken-budget-diff@v0
+        with:
+          # Optional: fail if any test's mem or CPU grows by more than 5%.
+          fail-threshold: 5

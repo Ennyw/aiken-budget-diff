@@ -1,0 +1,94 @@
+{
+  "seed": 3633427253,
+  "summary": {
+    "total": 6,
+    "passed": 6,
+    "failed": 0,
+    "kind": {
+      "unit": 5,
+      "property": 1
+    }
+  },
+  "modules": [
+    {
+      "name": "escrow/deadline",
+      "summary": {
+        "total": 2,
+        "passed": 2,
+        "failed": 0,
+        "kind": {
+          "unit": 2,
+          "property": 0
+        }
+      },
+      "tests": [
+        {
+          "title": "before_deadline",
+          "status": "pass",
+          "on_failure": "fail_immediately",
+          "execution_units": {
+            "mem": 200,
+            "cpu": 16100
+          }
+        },
+        {
+          "title": "expired_some",
+          "status": "pass",
+          "on_failure": "fail_immediately",
+          "execution_units": {
+            "mem": 17861,
+            "cpu": 5101819
+          }
+        }
+      ]
+    },
+    {
+      "name": "escrow/math",
+      "summary": {
+        "total": 4,
+        "passed": 4,
+        "failed": 0,
+        "kind": {
+          "unit": 3,
+          "property": 1
+        }
+      },
+      "tests": [
+        {
+          "title": "total_three",
+          "status": "pass",
+          "on_failure": "fail_immediately",
+          "execution_units": {
+            "mem": 15529,
+            "cpu": 4208721
+          }
+        },
+        {
+          "title": "pow_ten",
+          "status": "pass",
+          "on_failure": "fail_immediately",
+          "execution_units": {
+            "mem": 23945,
+            "cpu": 6988544
+          }
+        },
+        {
+          "title": "pow_zero",
+          "status": "pass",
+          "on_failure": "fail_immediately",
+          "execution_units": {
+            "mem": 3003,
+            "cpu": 644815
+          }
+        },
+        {
+          "title": "prop_total_pair",
+          "status": "pass",
+          "on_failure": "fail_immediately",
+          "iterations": 100,
+          "counterexample": null
+        }
+      ]
+    }
+  ]
+}

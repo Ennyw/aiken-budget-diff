@@ -1,0 +1,85 @@
+name: Aiken budget diff
+description: Comment on pull requests with how much each Aiken test's mem and CPU cost changed.
+author: Ennyw
+branding:
+  icon: activity
+  color: blue
+
+inputs:
+  working-directory:
+    description: Folder that contains aiken.toml.
+    default: .
+  aiken-version:
+    description: "Aiken version to install, for example v1.1.24. Used for both sides. By default each side uses the `compiler` field of its own aiken.toml, and if that is missing, the aiken already on PATH."
+    default: ''
+  fail-threshold:
+    description: >-
+      Fail the job if any test's mem or CPU grows by more than this many percent
+      (e.g. "5"). Use "0" to fail on any increase. Empty means never fail.
+    default: ''
+  comment:
+    description: Post (or update) a comment on the pull request. Set to "false" for job summary only.
+    default: 'true'
+  base-ref:
+    description: Commit to compare against. Defaults to the pull request's base commit.
+    default: ''
+  check-args:
+    description: "Extra arguments for `aiken check`, for example `-m my_module`."
+    default: ''
+  title:
+    description: Heading of the report.
+    default: Aiken budget diff
+  token:
+    description: "Token used to post the comment. Needs the `pull-requests: write` permission."
+    default: ${{ github.token }}
+
+outputs:
+  markdown:
+    description: The report as Markdown.
+    value: ${{ steps.diff.outputs.markdown }}
+  changed:
+    description: Number of tests whose cost changed.
+    value: ${{ steps.diff.outputs.changed }}
+  regressions:
+    description: Number of tests that grew past fail-threshold.
+    value: ${{ steps.diff.outputs.regressions }}
+
+runs:
+  using: composite
+  steps:
+    - id: version
+      shell: bash
+      run: node "$GITHUB_ACTION_PATH/src/resolve-version.mjs"
+      env:
+        INPUT_AIKEN_VERSION: ${{ inputs.aiken-version }}
+        INPUT_WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        INPUT_BASE_REF: ${{ inputs.base-ref }}
+
+    # The base commit may ask for a different compiler (e.g. in a PR that
+    # upgrades Aiken). Install it first and remember where it went.
+    - if: steps.version.outputs.base != ''
+      uses: aiken-lang/setup-aiken@v1
+      with:
+        version: ${{ steps.version.outputs.base }}
+    - if: steps.version.outputs.base != ''
+      id: base-aiken
+      shell: bash
+      run: echo "path=$INSTALL_DIR_FOR_AIKEN/aiken" >> "$GITHUB_OUTPUT"
+
+    - if: steps.version.outputs.head != ''
+      uses: aiken-lang/setup-aiken@v1
+      with:
+        version: ${{ steps.version.outputs.head }}
+
+    - id: diff
+      shell: bash
+      run: node "$GITHUB_ACTION_PATH/src/main.mjs"
+      env:
+        INPUT_WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        INPUT_FAIL_THRESHOLD: ${{ inputs.fail-threshold }}
+        INPUT_COMMENT: ${{ inputs.comment }}
+        INPUT_BASE_REF: ${{ inputs.base-ref }}
+        INPUT_CHECK_ARGS: ${{ inputs.check-args }}
+        INPUT_TITLE: ${{ inputs.title }}
+        INPUT_TOKEN: ${{ inputs.token }}
+        INPUT_BASE_AIKEN: ${{ steps.base-aiken.outputs.path }}

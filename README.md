@@ -33,7 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: Ennyw/aiken-budget-diff@v0
+      - uses: Ennyw/aiken-budget-diff@v0.1.0
         with:
           fail-threshold: 5 # optional
 ```

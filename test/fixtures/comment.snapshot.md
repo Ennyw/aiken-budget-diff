@@ -8,7 +8,7 @@ Comparing `a1b2c3d` → `e4f5a6b`. **3 tests changed** (1 more expensive, 2 chea
 
 | Test | Mem | Δ Mem | CPU | Δ CPU |
 | :-- | --: | --: | --: | --: |
-| `escrow/math.{total_three}` ❗ | 15,529 | ↑ +4,806 (+44.82%) | 4,208,721 | ↑ +1,132,017 (+36.79%) |
+| `escrow/math.{total_three}` ❗ | 15,229 | ↑ +4,506 (+42.02%) | 4,160,721 | ↑ +1,084,017 (+35.23%) |
 | `escrow/math.{pow_ten}` | 23,945 | ↓ −4,118 (−14.67%) | 6,988,544 | ↓ −861,701 (−10.98%) |
 | `escrow/deadline.{expired_some}` | 17,861 | ↓ −1,596 (−8.20%) | 5,101,819 | ↓ −53,584 (−1.04%) |
 

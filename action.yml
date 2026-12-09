@@ -23,6 +23,9 @@ inputs:
   base-ref:
     description: Commit to compare against. Defaults to the pull request's base commit.
     default: ''
+  trace-level:
+    description: "Trace level for `aiken check`: silent (the default, same as `aiken build`), compact or verbose."
+    default: silent
   check-args:
     description: "Extra arguments for `aiken check`, for example `-m my_module`."
     default: ''
@@ -80,6 +83,7 @@ runs:
         INPUT_COMMENT: ${{ inputs.comment }}
         INPUT_BASE_REF: ${{ inputs.base-ref }}
         INPUT_CHECK_ARGS: ${{ inputs.check-args }}
+        INPUT_TRACE_LEVEL: ${{ inputs.trace-level }}
         INPUT_TITLE: ${{ inputs.title }}
         INPUT_TOKEN: ${{ inputs.token }}
         INPUT_BASE_AIKEN: ${{ steps.base-aiken.outputs.path }}

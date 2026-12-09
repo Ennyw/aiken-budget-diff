@@ -102,3 +102,12 @@ test('a base that cannot be fetched fails with a clear message', () => {
   assert.equal(r.status, 1);
   assert.match(r.stdout, /Could not fetch "no-such-branch" from origin/);
 });
+
+test('real aiken: traces are left out by default, and trace-level verbose puts them back', { skip: !hasAiken && 'aiken not installed' }, () => {
+  const { clone, baseSha } = makeRepo();
+  const silent = runMain(clone, ['--base', baseSha]);
+  const verbose = runMain(clone, ['--base', baseSha, '--trace-level', 'verbose']);
+  // total_three runs a `fail @"negative amount"` branch check; its trace costs memory.
+  assert.match(silent.md, /`escrow\/math\.\{total_three\}` \| 15,229 \|/);
+  assert.match(verbose.md, /`escrow\/math\.\{total_three\}` \| 15,529 \|/);
+});

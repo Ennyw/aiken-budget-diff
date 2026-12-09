@@ -32,6 +32,7 @@ export function readInputs(argv = process.argv.slice(2), env = process.env) {
       'base-aiken': { type: 'string' },
       title: { type: 'string' },
       'check-args': { type: 'string' },
+      'trace-level': { type: 'string' },
       out: { type: 'string' },
       'no-comment': { type: 'boolean' },
     },
@@ -53,6 +54,7 @@ export function readInputs(argv = process.argv.slice(2), env = process.env) {
     baseAiken: values['base-aiken'] ?? (input('BASE_AIKEN') || ''),
     title: values.title ?? (input('TITLE') || undefined),
     checkArgs: splitArgs(values['check-args'] ?? input('CHECK_ARGS')),
+    traceLevel: values['trace-level'] ?? (input('TRACE_LEVEL') || 'silent'),
     out: values.out,
     comment: !values['no-comment'] && input('COMMENT') !== 'false' && Boolean(event?.pull_request),
     token: input('TOKEN') || env.GITHUB_TOKEN || '',
@@ -73,13 +75,16 @@ function splitArgs(s) {
 }
 
 /** Run `aiken check` and return parsed results, or null with a reason. */
-export function runCheck(aiken, dir, extraArgs = []) {
+export function runCheck(aiken, dir, extraArgs = [], traceLevel = 'silent') {
   // stdout is a pipe, so aiken prints JSON. A non-zero exit just means some
   // test failed; we still want the numbers.
   // Property tests report no costs, so run each just once: on aiken-lang/stdlib
   // this cuts `aiken check` from ~62s to ~25s. Unit test costs don't change.
   const speedup = extraArgs.some((a) => a.startsWith('--max-success')) ? [] : ['--max-success', '1'];
-  const r = spawnSync(aiken, ['check', ...speedup, ...extraArgs], {
+  // `aiken build` strips traces by default (trace level "silent"), while
+  // `aiken check` keeps them, so measure what actually gets deployed.
+  const traces = extraArgs.some((a) => a === '-t' || a.startsWith('--trace-level')) ? [] : ['--trace-level', traceLevel];
+  const r = spawnSync(aiken, ['check', ...speedup, ...traces, ...extraArgs], {
     cwd: dir, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024,
   });
   if (r.error) throw new Error(`Could not run "${aiken}": ${r.error.message}`);
@@ -118,7 +123,7 @@ export async function run(inputs) {
   const headLabel = inputs.prHeadSha ? inputs.prHeadSha.slice(0, 7) : git(repoRoot, 'rev-parse', '--short', 'HEAD');
 
   log.group('aiken check (head)');
-  const head = runCheck(inputs.aiken, inputs.dir, inputs.checkArgs);
+  const head = runCheck(inputs.aiken, inputs.dir, inputs.checkArgs, inputs.traceLevel);
   log.endGroup();
   if (!head.results) {
     throw new Error(`aiken check failed on this commit (${head.reason}), so there is no report. See the log above.`);
@@ -133,7 +138,7 @@ export async function run(inputs) {
   try {
     const baseDir = join(wt, projectPath);
     if (existsSync(join(baseDir, 'aiken.toml'))) {
-      const base = runCheck(inputs.baseAiken || inputs.aiken, baseDir, inputs.checkArgs);
+      const base = runCheck(inputs.baseAiken || inputs.aiken, baseDir, inputs.checkArgs, inputs.traceLevel);
       if (base.results) {
         baseResults = base.results;
       } else {

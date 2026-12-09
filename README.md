@@ -49,6 +49,7 @@ The action installs Aiken itself with [setup-aiken](https://github.com/aiken-lan
 | `aiken-version` | *(empty)* | Use this Aiken version for both sides instead of the ones in `aiken.toml`. |
 | `comment` | `true` | Post a PR comment. With `false`, the report only goes to the job summary. |
 | `base-ref` | PR base commit | Commit to compare against. |
+| `trace-level` | `silent` | Trace level for `aiken check`. `silent` matches what `aiken build` deploys, so adding a `trace` doesn't show up as a cost. |
 | `check-args` | *(empty)* | Extra arguments for `aiken check`, for example `-m escrow`. |
 | `title` | `Aiken budget diff` | Heading of the report. Each title gets its own comment, so use one per project if a repository has several. |
 | `token` | `github.token` | Token used to post the comment. |
@@ -67,6 +68,7 @@ The action installs Aiken itself with [setup-aiken](https://github.com/aiken-lan
 - **A test's cost is not a validator's cost.** It includes whatever the test builds, such as a mock transaction. The diff tells you that the code a test runs got cheaper or more expensive, not what a real transaction will cost.
 - **The compiler can fold whole tests away.** A test with only constant inputs may be evaluated at compile time. A cost of 200 mem and 16,100 CPU usually means that happened, and the test no longer measures the function it calls.
 - **Each side uses its own compiler.** The base is built with the Aiken version its `aiken.toml` asks for, and the pull request with its own, so a PR that upgrades Aiken shows what the upgrade changed. The comment says so when the versions differ. Set `aiken-version` to use one version for both.
+- **Traces are left out.** By default tests are measured with `--trace-level silent`, which is what `aiken build` uses, so numbers can be slightly lower than what `aiken check` shows locally. Set `trace-level: verbose` to match `aiken check`.
 - **Numbers are exact.** The same code and compiler give the same costs every run, so there is no noise to filter.
 
 ## Good to know
@@ -84,8 +86,8 @@ Before release, the action was run on GitHub against a test pull request in this
 | Project | Commits | What it showed |
 | :-- | --: | :-- |
 | aiken-lang/stdlib | 10 | No change on 7 docs, refactor and test-only commits. #128: 3 tests 41–95% cheaper. #134: 1 test +0.27%. #136, a compiler upgrade: 457 tests changed, mostly cheaper. |
-| aiken-lang/merkle-patricia-forestry | 6 | One merge made 26 tests up to 32% cheaper, another made 2 more expensive. One commit in the history doesn't compile: the action fails on it, and the next commit's report says it has nothing to compare against. |
-| cardano-foundation/cip113-programmable-tokens | 6 | #143 (upgrade-authority check at genesis) made the main success test 7.5% more mem and 9.5% more CPU. Older commits couldn't be built here; see below. |
+| aiken-lang/merkle-patricia-forestry | 6 | One merge made 26 tests cheaper: about 3% for the main insert and membership tests, and up to 32% for fail tests. Another made 2 more expensive. One commit in the history doesn't compile: the action fails on it, and the next commit's report says it has nothing to compare against. |
+| cardano-foundation/cip113-programmable-tokens | 6 | #143 (upgrade-authority check at genesis) made the main success test 8.6% more mem and 10.6% more CPU. Older commits couldn't be built here; see below. |
 | sidan-lab/vodka | 6 | One feature commit made 3 tests more expensive, the rest unchanged. |
 | logical-mechanism/Seedelf-Wallet | 8 | 18 tests, no cost changes, so no comment would have been posted. |
 | SundaeSwap-finance/treasury-contracts | 8 | Almost no Aiken unit tests (they test off-chain), so nothing to report. |

@@ -79,7 +79,7 @@ The action installs Aiken itself with [setup-aiken](https://github.com/aiken-lan
 
 ## Tested on
 
-Before release, the action was run locally (same code path, without posting) on recent history of seven public Aiken projects, built with the Aiken version each commit asks for (v1.1.9 to v1.1.24):
+Before release, the action was run on GitHub against a test pull request in this repository (comment, updates, threshold failure, compiler change, and stdlib#128 below), and locally, without posting, on recent history of seven public Aiken projects, built with the Aiken version each commit asks for (v1.1.9 to v1.1.24):
 
 | Project | Commits | What it showed |
 | :-- | --: | :-- |

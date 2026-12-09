@@ -1,6 +1,6 @@
 name = "example/escrow"
 version = "0.0.0"
-compiler = "v1.1.24"
+compiler = "v1.1.23"
 plutus = "v3"
 license = "Apache-2.0"
 description = "Fixture project for aiken-budget-diff tests"

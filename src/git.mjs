@@ -4,13 +4,19 @@ export function git(cwd, ...args) {
   return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 }
 
-/** Make sure `rev` exists locally. actions/checkout makes a shallow clone, so
- *  fetch just that one commit if needed. */
+/** Make sure `rev` (a commit SHA, branch or tag) exists locally and return its
+ *  full SHA. actions/checkout makes a shallow clone, so fetch just that commit
+ *  if needed. */
 export function ensureCommit(repoRoot, rev) {
   try {
-    git(repoRoot, 'cat-file', '-e', `${rev}^{commit}`);
+    return git(repoRoot, 'rev-parse', '--verify', '--quiet', `${rev}^{commit}`);
   } catch {
-    git(repoRoot, 'fetch', '--no-tags', '--depth=1', 'origin', rev);
+    try {
+      git(repoRoot, 'fetch', '--no-tags', '--depth=1', 'origin', rev);
+    } catch (err) {
+      throw new Error(`Could not fetch "${rev}" from origin. Use a full commit SHA, a branch or a tag. (${err.message.trim()})`);
+    }
+    return git(repoRoot, 'rev-parse', 'FETCH_HEAD^{commit}');
   }
 }
 

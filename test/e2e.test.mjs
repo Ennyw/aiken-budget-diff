@@ -85,3 +85,20 @@ test('real aiken: comparing a commit with itself reports no change', { skip: !ha
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.md, /No change in execution costs across 5 tests/);
 });
+
+test('real aiken: base given as a branch name that only exists on origin', { skip: !hasAiken && 'aiken not installed' }, () => {
+  const { clone, baseSha } = makeRepo();
+  // Point a branch at the base commit in origin only; the shallow clone lacks it.
+  const origin = join(clone, '..', 'origin');
+  git(origin, 'branch', 'base-branch', baseSha);
+  const r = runMain(clone, ['--base', 'base-branch']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.md, /3 tests changed/);
+});
+
+test('a base that cannot be fetched fails with a clear message', () => {
+  const { clone } = makeRepo();
+  const r = runMain(clone, ['--base', 'no-such-branch']);
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /Could not fetch "no-such-branch" from origin/);
+});

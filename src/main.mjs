@@ -99,8 +99,8 @@ export function runCheck(aiken, dir, extraArgs = []) {
   }
 }
 
-function checkoutBase(repoRoot, base) {
-  ensureCommit(repoRoot, base);
+function checkoutBase(repoRoot, rev) {
+  const base = ensureCommit(repoRoot, rev);
   const wt = join(mkdtempSync(join(process.env.RUNNER_TEMP || tmpdir(), 'aiken-base-')), 'src');
   git(repoRoot, 'worktree', 'add', '--detach', wt, base);
   return wt;

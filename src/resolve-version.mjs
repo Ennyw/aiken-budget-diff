@@ -31,8 +31,8 @@ export function resolveBaseVersion({ input, projectDir, base, headVersion }) {
   if (input || !base || !headVersion) return null;
   const dir = resolve(projectDir);
   const root = git(dir, 'rev-parse', '--show-toplevel');
-  ensureCommit(root, base);
-  const v = compilerOf(showFile(root, base, join(relative(root, dir), 'aiken.toml').split('\\').join('/')));
+  const sha = ensureCommit(root, base);
+  const v = compilerOf(showFile(root, sha, join(relative(root, dir), 'aiken.toml').split('\\').join('/')));
   return v && v !== headVersion ? v : null;
 }
 

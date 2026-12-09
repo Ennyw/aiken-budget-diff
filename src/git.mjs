@@ -8,6 +8,7 @@ export function git(cwd, ...args) {
  *  full SHA. actions/checkout makes a shallow clone, so fetch just that commit
  *  if needed. */
 export function ensureCommit(repoRoot, rev) {
+  if (!rev || rev.startsWith('-')) throw new Error(`Invalid base-ref "${rev}"`); // never let it read as a git option
   try {
     return git(repoRoot, 'rev-parse', '--verify', '--quiet', `${rev}^{commit}`);
   } catch {

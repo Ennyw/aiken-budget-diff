@@ -111,3 +111,10 @@ test('real aiken: traces are left out by default, and trace-level verbose puts t
   assert.match(silent.md, /`escrow\/math\.\{total_three\}` \| 15,229 \|/);
   assert.match(verbose.md, /`escrow\/math\.\{total_three\}` \| 15,529 \|/);
 });
+
+test('a base-ref that looks like a git option is refused', () => {
+  const { clone } = makeRepo();
+  const r = runMain(clone, ['--base=--upload-pack=touch /tmp/pwned']);
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /Invalid base-ref/);
+});

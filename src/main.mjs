@@ -57,6 +57,7 @@ export function readInputs(argv = process.argv.slice(2), env = process.env) {
     comment: !values['no-comment'] && input('COMMENT') !== 'false' && Boolean(event?.pull_request),
     token: input('TOKEN') || env.GITHUB_TOKEN || '',
     prNumber: event?.pull_request?.number,
+    prHeadSha: event?.pull_request?.head?.sha,
     repository: env.GITHUB_REPOSITORY,
     apiUrl: env.GITHUB_API_URL || 'https://api.github.com',
   };
@@ -112,7 +113,9 @@ export async function run(inputs) {
   }
   const repoRoot = git(inputs.dir, 'rev-parse', '--show-toplevel');
   const projectPath = relative(repoRoot, inputs.dir);
-  const headLabel = git(repoRoot, 'rev-parse', '--short', 'HEAD');
+  // On pull_request events the checkout is a merge commit nobody recognises;
+  // label the report with the PR's own head commit instead.
+  const headLabel = inputs.prHeadSha ? inputs.prHeadSha.slice(0, 7) : git(repoRoot, 'rev-parse', '--short', 'HEAD');
 
   log.group('aiken check (head)');
   const head = runCheck(inputs.aiken, inputs.dir, inputs.checkArgs);

@@ -11,10 +11,11 @@ const tmp = () => mkdtempSync(join(tmpdir(), 'abd-'));
 test('reads the base commit and PR number from the pull_request event', () => {
   const dir = tmp();
   const ev = join(dir, 'event.json');
-  writeFileSync(ev, JSON.stringify({ pull_request: { number: 12, base: { sha: 'abc123' } } }));
+  writeFileSync(ev, JSON.stringify({ pull_request: { number: 12, base: { sha: 'abc123' }, head: { sha: 'def4567890' } } }));
   const i = readInputs([], { GITHUB_EVENT_PATH: ev, INPUT_FAIL_THRESHOLD: '5', INPUT_COMMENT: 'true', INPUT_TOKEN: 'x' });
   assert.equal(i.base, 'abc123');
   assert.equal(i.prNumber, 12);
+  assert.equal(i.prHeadSha, 'def4567890');
   assert.equal(i.threshold, 5);
   assert.equal(i.comment, true);
 });

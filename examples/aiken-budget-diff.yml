@@ -12,7 +12,7 @@ jobs:
   budget:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: Ennyw/aiken-budget-diff@v0
         with:
           # Optional: fail if any test's mem or CPU grows by more than 5%.

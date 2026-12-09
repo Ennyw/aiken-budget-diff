@@ -33,7 +33,7 @@ export function renderMarkdown(diff, opts = {}) {
 
   if (opts.compilers && opts.compilers.base !== opts.compilers.head) {
     lines.push(`ℹ️ The base was built with Aiken ${opts.compilers.base} and this PR with ${opts.compilers.head}, ` +
-      'as each side\'s aiken.toml asks. Part of any difference may come from the compiler upgrade.', '');
+      'as each side\'s aiken.toml asks. Part of any difference may come from the compiler change.', '');
   }
 
   if (opts.baseError) {

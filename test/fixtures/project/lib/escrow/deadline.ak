@@ -7,12 +7,14 @@ pub fn before(now: Int, deadline: Int) -> Bool {
 pub fn expired(now: Int, deadlines: List<Int>) -> Int {
   when deadlines is {
     [] -> 0
-    [d, ..rest] ->
-      if before(now, d) {
-        expired(now, rest)
+    [d, ..rest] -> {
+      let passed = if before(now, d) {
+        0
       } else {
-        1 + expired(now, rest)
+        1
       }
+      passed + expired(now, rest)
+    }
   }
 }
 

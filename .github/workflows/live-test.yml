@@ -1,0 +1,45 @@
+# Temporary: exercises the action on GitHub. Not meant to be merged.
+name: Live test
+on: pull_request
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  threshold:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: diff
+        continue-on-error: true
+        uses: ./
+        with:
+          working-directory: test/fixtures/project
+          fail-threshold: 10
+          title: Threshold check
+      - name: Expect a failure with one regression
+        run: |
+          echo "outcome=${{ steps.diff.outcome }} changed=${{ steps.diff.outputs.changed }} regressions=${{ steps.diff.outputs.regressions }}"
+          test "${{ steps.diff.outcome }}" = failure
+          test "${{ steps.diff.outputs.regressions }}" = 1
+
+  stdlib-pr-128:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: aiken-lang/stdlib
+          ref: c562ce89b7bb3db3f5e27a7d665b0a6d2f76a47d
+          path: stdlib
+      - id: diff
+        uses: ./
+        with:
+          working-directory: stdlib
+          base-ref: 41f3c823f8d36dc81c285f34c8c6e545e2fffbfd
+          comment: false
+      - name: Expect the 3 cheaper is_empty tests
+        run: |
+          echo "changed=${{ steps.diff.outputs.changed }}"
+          test "${{ steps.diff.outputs.changed }}" = 3

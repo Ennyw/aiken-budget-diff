@@ -1,23 +1,15 @@
-/// Sum a list of lovelace amounts, rejecting negative entries.
+/// Sum a list of lovelace amounts.
 pub fn total(xs: List<Int>) -> Int {
   when xs is {
     [] -> 0
-    [x, ..rest] ->
-      if x < 0 {
-        fail @"negative amount"
-      } else {
-        x + total(rest)
-      }
+    [x, ..rest] -> x + total(rest)
   }
 }
 
-/// Integer power by squaring, used for fee curves.
+/// Integer power, used for fee curves.
 pub fn pow(base: Int, exp: Int) -> Int {
   if exp == 0 {
     1
-  } else if exp % 2 == 0 {
-    let half = pow(base, exp / 2)
-    half * half
   } else {
     base * pow(base, exp - 1)
   }
@@ -27,12 +19,12 @@ test total_three() {
   total([1, 2, 3]) == 6
 }
 
-test pow_ten() {
-  pow(2, 10) == 1024
+test total_empty() {
+  total([]) == 0
 }
 
-test pow_zero() {
-  pow(7, 0) == 1
+test pow_ten() {
+  pow(2, 10) == 1024
 }
 
 fn constant(n: Int) -> Fuzzer<Int> {

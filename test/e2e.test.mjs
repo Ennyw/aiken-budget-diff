@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -96,7 +96,7 @@ test('real aiken: base given as a branch name that only exists on origin', { ski
   assert.match(r.md, /3 tests changed/);
 });
 
-test('a base that cannot be fetched fails with a clear message', () => {
+test('real aiken: a base that cannot be fetched fails with a clear message', { skip: !hasAiken && 'aiken not installed' }, () => {
   const { clone } = makeRepo();
   const r = runMain(clone, ['--base', 'no-such-branch']);
   assert.equal(r.status, 1);
@@ -112,9 +112,22 @@ test('real aiken: traces are left out by default, and trace-level verbose puts t
   assert.match(verbose.md, /`escrow\/math\.\{total_three\}` \| 15,529 \|/);
 });
 
-test('a base-ref that looks like a git option is refused', () => {
+test('real aiken: a base-ref that looks like a git option is refused', { skip: !hasAiken && 'aiken not installed' }, () => {
   const { clone } = makeRepo();
   const r = runMain(clone, ['--base=--upload-pack=touch /tmp/pwned']);
   assert.equal(r.status, 1);
   assert.match(r.stdout, /Invalid base-ref/);
+});
+
+test('aiken does not see the token, and its output cannot issue workflow commands', () => {
+  const { clone, baseSha } = makeRepo();
+  const fake = join(mkdtempSync(join(tmpdir(), 'abd-fake-')), 'aiken');
+  writeFileSync(fake, '#!/bin/sh\necho "::warning::token=[$INPUT_TOKEN]" >&2\necho \'{"modules": []}\'\n', { mode: 0o755 });
+  const r = spawnSync('node', [main, '--aiken', fake, '--dir', 'contracts', '--base', baseSha, '--no-comment'], {
+    cwd: clone, encoding: 'utf8',
+    env: { ...process.env, GITHUB_ACTIONS: 'true', GITHUB_EVENT_PATH: '', GITHUB_OUTPUT: '', GITHUB_STEP_SUMMARY: '', INPUT_TOKEN: 's3cret' },
+  });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.doesNotMatch(r.stdout + r.stderr, /s3cret/);
+  assert.match(r.stdout, /::stop-commands::([\w-]+)\n::warning::token=\[\]\n+::\1::/);
 });

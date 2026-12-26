@@ -4,6 +4,10 @@ name: Aiken budget diff
 on:
   pull_request:
 
+concurrency: # a new push replaces the run before it
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
   pull-requests: write # to post the comment

@@ -21,7 +21,7 @@ inputs:
     description: Post (or update) a comment on the pull request. Set to "false" for job summary only.
     default: 'true'
   base-ref:
-    description: Commit to compare against. Defaults to the pull request's base commit.
+    description: Commit to compare against. Defaults to the base commit of the pull request or merge group.
     default: ''
   trace-level:
     description: "Trace level for `aiken check`: silent (the default, same as `aiken build`), compact or verbose."
@@ -61,7 +61,7 @@ runs:
     # The base commit may ask for a different compiler (e.g. in a PR that
     # upgrades Aiken). Install it first and remember where it went.
     - if: steps.version.outputs.base != ''
-      uses: aiken-lang/setup-aiken@v1
+      uses: aiken-lang/setup-aiken@1728a4be43be099752e22d8b841706caaa6fdd88 # v1.0.4
       with:
         version: ${{ steps.version.outputs.base }}
     - if: steps.version.outputs.base != ''
@@ -70,7 +70,7 @@ runs:
       run: echo "path=$INSTALL_DIR_FOR_AIKEN/aiken" >> "$GITHUB_OUTPUT"
 
     - if: steps.version.outputs.head != ''
-      uses: aiken-lang/setup-aiken@v1
+      uses: aiken-lang/setup-aiken@1728a4be43be099752e22d8b841706caaa6fdd88 # v1.0.4
       with:
         version: ${{ steps.version.outputs.head }}
 

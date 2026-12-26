@@ -16,13 +16,17 @@ This is the report for [aiken-lang/stdlib#128](https://github.com/aiken-lang/std
 > | `aiken/collection/list.test.{is_empty_1}` | 1,301 | ↓ −1,232 (−48.64%) | 268,149 | ↓ −324,994 (−54.79%) |
 > | `aiken/collection/list.test.{is_empty_2}` | 1,802 | ↓ −1,232 (−40.61%) | 424,198 | ↓ −324,994 (−43.38%) |
 
-Tests declared with `fail` are labelled, because their cost is the cost of reaching the failure. When a test grows past `fail-threshold`, it is marked ❗ and the job fails. New and removed tests are listed in collapsed sections. If nothing changed, no comment is posted, and an earlier comment is updated to say so.
+Tests declared with `fail` are labelled, because their cost is the cost of reaching the failure. Tests that fail on the pull request are labelled too, since they may stop early. When a test grows past `fail-threshold`, it is marked ❗ and the job fails. New and removed tests are listed in collapsed sections. If nothing changed, no comment is posted, and an earlier comment is updated to say so.
 
 ## Usage
 
 ```yaml
 name: Aiken budget diff
 on: pull_request
+
+concurrency: # a new push replaces the run before it
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -48,7 +52,7 @@ The action installs Aiken itself with [setup-aiken](https://github.com/aiken-lan
 | `fail-threshold` | *(empty)* | Fail if any test's mem or CPU grows by more than this many percent. `0` fails on any increase. Empty never fails. |
 | `aiken-version` | *(empty)* | Use this Aiken version for both sides instead of the ones in `aiken.toml`. |
 | `comment` | `true` | Post a PR comment. With `false`, the report only goes to the job summary. |
-| `base-ref` | PR base commit | Commit to compare against. |
+| `base-ref` | base of the PR or merge group | Commit to compare against. For a normal pull request checkout this is the base branch commit the PR was merged into for the run, so commits others merged meanwhile aren't blamed on the PR. |
 | `trace-level` | `silent` | Trace level for `aiken check`. `silent` matches what `aiken build` deploys, so adding a `trace` doesn't show up as a cost. |
 | `check-args` | *(empty)* | Extra arguments for `aiken check`, for example `-m escrow`. |
 | `title` | `Aiken budget diff` | Heading of the report. Each title gets its own comment, so use one per project if a repository has several. |
@@ -76,8 +80,16 @@ The action installs Aiken itself with [setup-aiken](https://github.com/aiken-lan
 - **Run time.** The action runs `aiken check` twice. Property tests run once each instead of 100 times, since their results aren't used. Here, one run took about 25 seconds on aiken-lang/stdlib (about 1,000 tests) and about two minutes on cip113-programmable-tokens (about 600 heavier tests).
 - **If the base doesn't compile**, the comment says so instead of comparing. If the pull request doesn't compile, the step fails, as your normal `aiken check` would.
 - **Pull requests from forks** get a read-only token, so the comment can't be posted. The action logs a warning and the report is still in the job summary. Don't switch to `pull_request_target` to work around this, because that would run untrusted code with a write token.
+- **Merge queues.** Add `merge_group:` under `on:` to run the check there too. The report goes to the job summary, since there is no pull request to comment on.
 - **Large reports** show the 50 biggest changes and count the rest, to stay under GitHub's comment size limit.
 - **Requirements:** `git` and Node.js 20 or newer on the runner. GitHub-hosted runners have both.
+
+## Security
+
+- **Permissions.** The action needs `contents: read`, and `pull-requests: write` only for the comment. Leave the second one out and set `comment: false` to use just the job summary. The token isn't passed on to `aiken`.
+- **Untrusted pull requests.** A pull request controls its own `aiken.toml`, so the `compiler` field is only accepted if it is a plain version number, and Aiken is only downloaded from its official releases. Output from `aiken` can't issue workflow commands.
+- **Comments.** The action only updates a comment posted by a bot or by the token's own user, never one that a person has marked to look like it.
+- **Pinning.** setup-aiken is pinned to a commit. To pin this action the same way, use a full commit SHA instead of the tag.
 
 ## Tested on
 

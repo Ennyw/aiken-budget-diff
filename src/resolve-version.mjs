@@ -5,14 +5,22 @@ import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { ensureCommit, git, showFile } from './git.mjs';
+import { baseFromEvent, ensureCommit, git, loadEvent, showFile } from './git.mjs';
+import { log } from './log.mjs';
 
 export function compilerOf(toml) {
-  const m = toml?.match(/^\s*compiler\s*=\s*"([^"]+)"/m);
-  return m ? normalise(m[1]) : null;
+  const m = toml?.match(/^\s*compiler\s*=\s*(["'])(.+?)\1/m);
+  return m ? normalise(m[2]) : null;
 }
 
-const normalise = (v) => (v.startsWith('v') ? v : `v${v}`);
+/** The version ends up in the URL that setup-aiken downloads the compiler from,
+ *  and a pull request controls its own aiken.toml. Only accept a plain version:
+ *  something like "v1.1.24/../../…" could point at another repository's binary. */
+function normalise(v) {
+  const m = v.match(/^v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)(?:\+[0-9A-Za-z.-]+)?$/);
+  if (!m) throw new Error(`"${v}" is not an Aiken version. Expected something like v1.1.24.`);
+  return `v${m[1]}`;
+}
 
 /** Version for the PR side: the input if given, else aiken.toml, else null. */
 export function resolveVersion(input, projectDir) {
@@ -32,14 +40,16 @@ export function resolveBaseVersion({ input, projectDir, base, headVersion }) {
   const dir = resolve(projectDir);
   const root = git(dir, 'rev-parse', '--show-toplevel');
   const sha = ensureCommit(root, base);
-  const v = compilerOf(showFile(root, sha, join(relative(root, dir), 'aiken.toml').split('\\').join('/')));
+  const toml = showFile(root, sha, join(relative(root, dir), 'aiken.toml').split('\\').join('/'));
+  let v;
+  try {
+    v = compilerOf(toml);
+  } catch (err) {
+    // Don't block a pull request that fixes a bad version on the base branch.
+    log.warn(`Base aiken.toml: ${err.message} Using ${headVersion} for both sides.`);
+    return null;
+  }
   return v && v !== headVersion ? v : null;
-}
-
-function baseFromEvent(env) {
-  if (env.INPUT_BASE_REF) return env.INPUT_BASE_REF.trim();
-  if (!env.GITHUB_EVENT_PATH || !existsSync(env.GITHUB_EVENT_PATH)) return '';
-  return JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, 'utf8'))?.pull_request?.base?.sha ?? '';
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -47,7 +57,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const out = (k, v) => env.GITHUB_OUTPUT && appendFileSync(env.GITHUB_OUTPUT, `${k}=${v}\n`);
   try {
     const input = env.INPUT_AIKEN_VERSION?.trim();
-    const projectDir = env.INPUT_WORKING_DIRECTORY || '.';
+    const projectDir = env.INPUT_WORKING_DIRECTORY?.trim() || '.';
     const head = resolveVersion(input, projectDir);
     if (head) {
       console.log(`Installing Aiken ${head}`);
@@ -57,13 +67,14 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     } else {
       throw new Error('aiken.toml has no `compiler` field and aiken is not installed. Set the aiken-version input.');
     }
-    const baseVersion = resolveBaseVersion({ input, projectDir, base: baseFromEvent(env), headVersion: head });
+    const base = env.INPUT_BASE_REF?.trim() || baseFromEvent(loadEvent(env), resolve(projectDir));
+    const baseVersion = resolveBaseVersion({ input, projectDir, base, headVersion: head });
     if (baseVersion) {
       console.log(`The base commit asks for Aiken ${baseVersion}; installing it too.`);
       out('base', baseVersion);
     }
   } catch (err) {
-    console.log(`::error::${err.message}`);
+    log.error(err.message);
     process.exitCode = 1;
   }
 }

@@ -2,7 +2,8 @@
 // Entry point used by action.yml. Also runnable locally:
 //   node src/main.mjs --base origin/main [--dir path/to/project] [--threshold 5]
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { appendFileSync, existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -12,14 +13,8 @@ import { parseCheckOutput } from './parse.mjs';
 import { diffResults } from './diff.mjs';
 import { renderMarkdown, markerFor } from './render.mjs';
 import { upsertComment } from './comment.mjs';
-import { ensureCommit, git } from './git.mjs';
-
-const log = {
-  group: (t) => console.log(process.env.GITHUB_ACTIONS ? `::group::${t}` : `\n== ${t}`),
-  endGroup: () => process.env.GITHUB_ACTIONS && console.log('::endgroup::'),
-  warn: (m) => console.log(process.env.GITHUB_ACTIONS ? `::warning::${m}` : `warning: ${m}`),
-  error: (m) => console.log(process.env.GITHUB_ACTIONS ? `::error::${m}` : `error: ${m}`),
-};
+import { baseFromEvent, ensureCommit, git, loadEvent } from './git.mjs';
+import { log } from './log.mjs';
 
 export function readInputs(argv = process.argv.slice(2), env = process.env) {
   const { values } = parseArgs({
@@ -46,9 +41,10 @@ export function readInputs(argv = process.argv.slice(2), env = process.env) {
     throw new Error(`fail-threshold must be a non-negative number, got "${thresholdRaw}"`);
   }
 
+  const dir = resolve(values.dir ?? (input('WORKING_DIRECTORY') || '.'));
   return {
-    dir: resolve(values.dir ?? (input('WORKING_DIRECTORY') || '.')),
-    base: values.base ?? (input('BASE_REF') || event?.pull_request?.base?.sha || ''),
+    dir,
+    base: values.base ?? (input('BASE_REF') || baseFromEvent(event, dir)),
     threshold,
     aiken: values.aiken ?? (input('AIKEN') || 'aiken'),
     baseAiken: values['base-aiken'] ?? (input('BASE_AIKEN') || ''),
@@ -56,18 +52,13 @@ export function readInputs(argv = process.argv.slice(2), env = process.env) {
     checkArgs: splitArgs(values['check-args'] ?? input('CHECK_ARGS')),
     traceLevel: values['trace-level'] ?? (input('TRACE_LEVEL') || 'silent'),
     out: values.out,
-    comment: !values['no-comment'] && input('COMMENT') !== 'false' && Boolean(event?.pull_request),
+    comment: !values['no-comment'] && input('COMMENT').toLowerCase() !== 'false' && Boolean(event?.pull_request),
     token: input('TOKEN') || env.GITHUB_TOKEN || '',
     prNumber: event?.pull_request?.number,
     prHeadSha: event?.pull_request?.head?.sha,
     repository: env.GITHUB_REPOSITORY,
     apiUrl: env.GITHUB_API_URL || 'https://api.github.com',
   };
-}
-
-function loadEvent(env) {
-  if (!env.GITHUB_EVENT_PATH || !existsSync(env.GITHUB_EVENT_PATH)) return null;
-  return JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, 'utf8'));
 }
 
 function splitArgs(s) {
@@ -84,16 +75,18 @@ export function runCheck(aiken, dir, extraArgs = [], traceLevel = 'silent') {
   // `aiken build` strips traces by default (trace level "silent"), while
   // `aiken check` keeps them, so measure what actually gets deployed.
   const traces = extraArgs.some((a) => a === '-t' || a.startsWith('--trace-level')) ? [] : ['--trace-level', traceLevel];
+  // Aiken has no use for our inputs, which include the token.
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('INPUT_')));
   const r = spawnSync(aiken, ['check', ...speedup, ...traces, ...extraArgs], {
-    cwd: dir, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024,
+    cwd: dir, env, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024,
   });
   if (r.error) throw new Error(`Could not run "${aiken}": ${r.error.message}`);
-  process.stderr.write(r.stderr);
+  log.output(r.stderr);
   try {
     return { results: parseCheckOutput(r.stdout), reason: null };
   } catch {
     // Some errors (e.g. an invalid aiken.toml) are printed to stdout as text.
-    process.stderr.write(r.stdout);
+    log.output(r.stdout);
     // Aiken sometimes prints errors only to a terminal (seen with v1.1.17 and
     // v1.1.23 on dependency errors), so the log can be empty.
     const silent = !r.stdout.trim() && !/error/i.test(r.stderr);
@@ -114,7 +107,7 @@ function checkoutBase(repoRoot, rev) {
 
 export async function run(inputs) {
   if (!inputs.base) {
-    throw new Error('No base commit to compare against. Run this on pull_request events, or set the base-ref input.');
+    throw new Error('No base commit to compare against. Run this on pull_request or merge_group events, or set the base-ref input.');
   }
   const repoRoot = git(inputs.dir, 'rev-parse', '--show-toplevel');
   const projectPath = relative(repoRoot, inputs.dir);
@@ -196,7 +189,7 @@ function writeOutputs(markdown, diff) {
   const { GITHUB_STEP_SUMMARY: summary, GITHUB_OUTPUT: out } = process.env;
   if (summary) appendFileSync(summary, markdown);
   if (out) {
-    const eof = `EOF_${Math.random().toString(36).slice(2)}`;
+    const eof = `EOF_${randomUUID()}`;
     appendFileSync(out, [
       `markdown<<${eof}`, markdown, eof,
       `changed=${diff.changed.length}`,

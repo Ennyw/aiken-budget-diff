@@ -75,10 +75,15 @@ export function renderMarkdown(diff, opts = {}) {
       `> ${plural(diff.regressions.length, 'test')} grew by more than the ${diff.threshold}% limit (marked ❗).`);
   }
 
+  if (diff.failing) {
+    lines.push('', `⚠️ ${plural(diff.failing, 'unit test')} ${diff.failing === 1 ? 'fails' : 'fail'} on this PR. ` +
+      'A failing test may stop early, so its cost can look lower than it is.');
+  }
+
   if (n > 0) {
     lines.push('', '| Test | Mem | Δ Mem | CPU | Δ CPU |', '| :-- | --: | --: | --: | --: |');
     for (const c of diff.changed.slice(0, LIMITS.changed)) {
-      const flag = (c.head.expectsFailure ? ' <sub>(fail test)</sub>' : '') + (c.overThreshold ? ' ❗' : '');
+      const flag = (c.head.expectsFailure ? ' <sub>(fail test)</sub>' : '') + failingLabel(c.head, c.base) + (c.overThreshold ? ' ❗' : '');
       lines.push(`| \`${c.key}\`${flag} | ${fmtInt.format(c.head.mem)} | ${fmtDelta(c.mem)} | ${fmtInt.format(c.head.cpu)} | ${fmtDelta(c.cpu)} |`);
     }
     const hidden = diff.changed.slice(LIMITS.changed);
@@ -92,7 +97,7 @@ export function renderMarkdown(diff, opts = {}) {
   if (diff.added.length) {
     lines.push('', details(`New tests (${diff.added.length})`, [
       '| Test | Mem | CPU |', '| :-- | --: | --: |',
-      ...diff.added.slice(0, LIMITS.added).map((a) => `| \`${a.key}\` | ${fmtInt.format(a.head.mem)} | ${fmtInt.format(a.head.cpu)} |`),
+      ...diff.added.slice(0, LIMITS.added).map((a) => `| \`${a.key}\`${failingLabel(a.head)} | ${fmtInt.format(a.head.mem)} | ${fmtInt.format(a.head.cpu)} |`),
       ...more(diff.added.length - LIMITS.added),
     ]));
   }
@@ -104,7 +109,6 @@ export function renderMarkdown(diff, opts = {}) {
 }
 
 function finish(lines, diff) {
-
   const notes = ['Costs are the mem and CPU units `aiken check` reports for each unit test.'];
   if (diff.changed.some((c) => c.head.expectsFailure)) {
     notes.push('A fail test measures the cost up to the point where the code fails.');
@@ -121,6 +125,11 @@ function finish(lines, diff) {
       '\n\n_Report cut short to fit in a GitHub comment._\n';
   }
   return md;
+}
+
+function failingLabel(head, base) {
+  if (head.status === 'fail') return ' <sub>(failing)</sub>';
+  return base?.status === 'fail' ? ' <sub>(was failing)</sub>' : '';
 }
 
 function more(n) {

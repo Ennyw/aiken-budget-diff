@@ -20,10 +20,22 @@ export async function upsertComment({
   };
 
   const base = `/repos/${repository}/issues`;
+  // Anyone can write our marker into a comment of their own. Overwriting that
+  // comment would let its author edit the report afterwards, so only take over
+  // comments by a bot (what GITHUB_TOKEN posts as) or by the token's own user.
+  let login;
+  const isOurs = async (c) => {
+    if (typeof c.body !== 'string' || !c.body.startsWith(marker)) return false;
+    if (c.user?.type === 'Bot') return true;
+    login ??= await call('GET', '/user').then((u) => u.login, () => ''); // GITHUB_TOKEN gets a 403 here
+    return login !== '' && c.user?.login === login;
+  };
   let existing;
   for (let page = 1; !existing; page++) {
     const batch = await call('GET', `${base}/${issueNumber}/comments?per_page=100&page=${page}`);
-    existing = batch.find((c) => typeof c.body === 'string' && c.body.includes(marker));
+    for (const c of batch) {
+      if (await isOurs(c)) { existing = c; break; }
+    }
     if (batch.length < 100) break;
   }
 

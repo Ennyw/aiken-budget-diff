@@ -54,6 +54,8 @@ export function diffResults(base, head, opts = {}) {
     // A test counts as "more expensive" if either mem or cpu went up.
     increased: changed.filter((c) => c.mem.abs > 0 || c.cpu.abs > 0).length,
     decreased: changed.filter((c) => c.mem.abs <= 0 && c.cpu.abs <= 0).length,
+    // Unit tests that fail on the PR. They stop early, so their cost is partial.
+    failing: [...head.values()].filter((t) => t.mem !== undefined && t.status === 'fail').length,
     regressions: changed.filter((c) => c.overThreshold),
   };
 }

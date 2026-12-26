@@ -83,3 +83,13 @@ test('a project without unit tests says so instead of "0 tests"', () => {
   const md = renderMarkdown(diffResults(new Map(), new Map()));
   assert.match(md, /No unit tests found/);
 });
+
+test('labels failing tests, whose cost may be partial', () => {
+  const t = (status, mem) => ({ kind: 'unit', status, mem, cpu: mem });
+  const b = new Map([['a.{broke}', t('pass', 100)], ['a.{fixed}', t('fail', 10)]]);
+  const h = new Map([['a.{broke}', t('fail', 50)], ['a.{fixed}', t('pass', 20)]]);
+  const md = renderMarkdown(diffResults(b, h));
+  assert.match(md, /1 unit test fails on this PR/);
+  assert.match(md, /`a\.\{broke\}` <sub>\(failing\)<\/sub>/);
+  assert.match(md, /`a\.\{fixed\}` <sub>\(was failing\)<\/sub>/);
+});

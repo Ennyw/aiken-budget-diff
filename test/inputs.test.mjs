@@ -67,3 +67,22 @@ test('the base side gets its own compiler only when its aiken.toml asks for a di
   assert.equal(resolveBaseVersion({ projectDir, base, headVersion: null }), null);
   assert.equal(resolveBaseVersion({ input: 'v1.1.24', projectDir, base, headVersion: 'v1.1.24' }), null);
 });
+
+test('a compiler value that is not a plain version is refused', () => {
+  const withCompiler = (v) => {
+    const dir = tmp();
+    writeFileSync(join(dir, 'aiken.toml'), `compiler = ${v}\n`);
+    return dir;
+  };
+  // Would make setup-aiken download a binary from another repository.
+  assert.throws(() => resolveVersion('', withCompiler('"v1.1.24/../../../../../evil/x/releases/download/v1"')), /not an Aiken version/);
+  assert.throws(() => resolveVersion('v1.1.24\nbase=v1', tmp()), /not an Aiken version/);
+  assert.equal(resolveVersion('', withCompiler("'1.1.24'")), 'v1.1.24');
+  assert.equal(resolveVersion('v1.1.24+bacbeb3', tmp()), 'v1.1.24'); // as `aiken --version` prints it
+  assert.equal(resolveVersion('v1.0.29-alpha', tmp()), 'v1.0.29-alpha');
+});
+
+test('escapes line breaks in workflow commands', async () => {
+  const { escapeData } = await import('../src/log.mjs');
+  assert.equal(escapeData('100%\n::warning::x'), '100%25%0A::warning::x');
+});

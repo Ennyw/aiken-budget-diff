@@ -115,6 +115,23 @@ node src/main.mjs --base origin/main --dir path/to/project
 
 It prints the report instead of posting it. Use `--threshold 5` to try the failure check.
 
+## Time machine
+
+Something got expensive, and you don't know when. This measures every unit test at each of the last 20 commits and draws it as one web page:
+
+```sh
+node src/history.mjs --dir path/to/project --last 20 --out budget-history.html
+```
+
+![The time machine on aiken-lang/merkle-patricia-forestry: one test's cost jumps 48% between two commits, then a later merge fixes it](docs/time-machine.png)
+
+That is a real run on [aiken-lang/merkle-patricia-forestry](https://github.com/aiken-lang/merkle-patricia-forestry). Click a commit to see which tests it moved, or a test to follow it through time.
+
+- Only commits that touch the project are measured, following the main line of a branch. Use `--rev` for another branch or tag.
+- Your working copy isn't touched: the work happens in a temporary worktree.
+- Every commit is built with the one `aiken` you have (`--aiken` picks another), so old commits it can't compile are shown as gaps. If a cost moved across a gap, the page names both ends instead of blaming one commit.
+- The page is a single file that loads nothing from the internet, so you can send it to someone.
+
 ## Development
 
 ```sh

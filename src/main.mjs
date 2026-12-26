@@ -66,7 +66,7 @@ function splitArgs(s) {
 }
 
 /** Run `aiken check` and return parsed results, or null with a reason. */
-export function runCheck(aiken, dir, extraArgs = [], traceLevel = 'silent') {
+export function runCheck(aiken, dir, extraArgs = [], traceLevel = 'silent', { quiet = false } = {}) {
   // stdout is a pipe, so aiken prints JSON. A non-zero exit just means some
   // test failed; we still want the numbers.
   // Property tests report no costs, so run each just once: on aiken-lang/stdlib
@@ -81,12 +81,13 @@ export function runCheck(aiken, dir, extraArgs = [], traceLevel = 'silent') {
     cwd: dir, env, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024,
   });
   if (r.error) throw new Error(`Could not run "${aiken}": ${r.error.message}`);
-  log.output(r.stderr);
+  const show = quiet ? () => {} : log.output;
+  show(r.stderr);
   try {
     return { results: parseCheckOutput(r.stdout), reason: null };
   } catch {
     // Some errors (e.g. an invalid aiken.toml) are printed to stdout as text.
-    log.output(r.stdout);
+    show(r.stdout);
     // Aiken sometimes prints errors only to a terminal (seen with v1.1.17 and
     // v1.1.23 on dependency errors), so the log can be empty.
     const silent = !r.stdout.trim() && !/error/i.test(r.stderr);
